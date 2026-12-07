@@ -1,0 +1,1 @@
+.history-info{min-width:0}.history-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.history-score{font-size:32rpx}.record-status{font-size:18rpx;color:#75846a;margin-top:8rpx}.record-status.live{color:#2b624c}

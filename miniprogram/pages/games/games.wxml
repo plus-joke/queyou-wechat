@@ -1,0 +1,8 @@
+<view class="page">
+ <view class="eyebrow">MORE GOOD MEMORIES.</view><view class="title">相聚的记录。</view><view class="subtitle">按你的筛选，回看每一次相聚。</view>
+ <view class="list-context"><text>{{periodLabel}}</text><text class="list-count">{{total}} 场</text></view>
+ <view wx:if="{{loading}}" class="list-loading">正在读取牌局…</view>
+ <view wx:elif="{{error}}" class="panel empty"><view class="error" role="alert">{{error}}</view><button class="secondary" bindtap="refresh">重试</button></view>
+ <view wx:else class="panel"><view wx:for="{{rows}}" wx:key="id" class="history-row" bindtap="open" data-id="{{item.id}}" role="button" aria-label="查看{{item.name}}"><view class="history-symbol">發</view><view class="history-info"><view class="history-name">{{item.name}}</view><view class="history-meta">{{item.date}} · {{item.count}} 局</view><view class="record-status {{item.status==='active'?'live':''}}">{{item.status==='active'?'正在进行':'已结束 · 倍率 ×'+item.multiplier}}</view></view><view class="history-score {{item.tone}}">{{item.mySigned}}<text>分</text></view><text class="chevron">›</text></view><view wx:if="{{!rows.length}}" class="empty">这个时间里，还没有牌局。</view></view>
+ <button class="secondary list-back" bindtap="back">返回历史牌局</button>
+</view>

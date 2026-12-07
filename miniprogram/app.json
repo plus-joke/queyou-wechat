@@ -1,0 +1,59 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/history/history",
+    "pages/analysis/analysis",
+    "pages/me/me",
+    "pages/new/new",
+    "pages/join/join",
+    "pages/detail/detail",
+    "pages/score/score",
+    "pages/create/create",
+    "pages/companion/companion",
+    "pages/games/games",
+    "pages/friends/friends",
+    "pages/players/players"
+  ],
+  "window": {
+    "navigationBarTitleText": "雀友记",
+    "navigationBarBackgroundColor": "#f6f5ef",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f6f5ef",
+    "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "color": "#8b967e",
+    "selectedColor": "#2b624c",
+    "backgroundColor": "#fcfcf7",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "记分大厅",
+        "iconPath": "assets/current.png",
+        "selectedIconPath": "assets/current-active.png"
+      },
+      {
+        "pagePath": "pages/history/history",
+        "text": "历史牌局",
+        "iconPath": "assets/history.png",
+        "selectedIconPath": "assets/history-active.png"
+      },
+      {
+        "pagePath": "pages/analysis/analysis",
+        "text": "数据分析",
+        "iconPath": "assets/analysis.png",
+        "selectedIconPath": "assets/analysis-active.png"
+      },
+      {
+        "pagePath": "pages/me/me",
+        "text": "我的",
+        "iconPath": "assets/me.png",
+        "selectedIconPath": "assets/me-active.png"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

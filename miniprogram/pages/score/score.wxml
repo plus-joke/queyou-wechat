@@ -1,0 +1,18 @@
+<view class="score-page">
+  <view wx:if="{{!room}}" class="empty">{{error||'正在准备本局…'}}<block wx:if="{{error}}"><button class="secondary form-submit" bindtap="refresh">重试</button><button class="secondary form-submit" bindtap="returnBoard">回到记分板</button><button class="text-button" bindtap="home">回到大厅</button></block></view>
+  <block wx:if="{{room}}">
+    <view class="round-title">第 {{roundNumber}} 局</view>
+    <view class="score-toolbar"><text>本局记分</text><button class="clear-round" bindtap="clearRound" disabled="{{busy}}">清空本局</button></view>
+    <view class="round-players"><text>{{needsLineup?'请先确认本局四位玩家':'本局 4 人 · 场内共 '+rosterCount+' 位牌友'}}</text><button class="text-button" bindtap="managePlayers">{{needsLineup?'选择本局四人 ›':'换人 ›'}}</button></view>
+    <view class="score-columns"><text>参与者</text><text>得分 · 胜为正 / 负为负</text></view>
+    <view wx:for="{{entries}}" wx:key="id" class="score-row">
+      <view class="score-player"><view class="score-avatar {{item.color}}">{{item.initial}}</view><view class="score-name">{{item.name}}</view></view>
+      <view class="entry-controls"><view class="sign-control"><button class="{{item.sign===1?'selected-win':''}}" bindtap="sign" data-id="{{item.id}}" data-sign="1" aria-label="{{item.name}}胜">胜</button><button class="{{item.sign===-1?'selected-lose':''}}" bindtap="sign" data-id="{{item.id}}" data-sign="-1" aria-label="{{item.name}}负">负</button></view><input type="number" class="score-value" value="{{item.value}}" bindinput="roundInput" bindblur="roundEnd" bindconfirm="roundEnd" confirm-type="done" data-id="{{item.id}}" maxlength="6" placeholder="填分数" aria-label="{{item.name}}本局分数"/></view>
+    </view>
+    <view class="round-balance {{balanced?'is-balanced':'is-unbalanced'}}"><text>本局合计：{{balance}}</text><text>{{balanced?'✓ 已平账':'待填写'}}</text></view>
+    <view class="score-hint">{{hint}}</view>
+    <view class="note-field"><text>备注 · 选填</text><input class="input" value="{{note}}" bindinput="input" disabled="{{busy}}" maxlength="40" placeholder="记下本局的小插曲"/></view>
+    <view wx:if="{{error}}" class="error" role="alert">{{error}}</view>
+    <view class="score-actions"><button class="primary" bindtap="saveRound" loading="{{busy}}" disabled="{{busy}}">确定</button><button class="cancel-button" bindtap="cancel" disabled="{{busy}}">取消</button></view>
+  </block>
+</view>

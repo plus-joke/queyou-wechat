@@ -1,0 +1,8 @@
+<view class="page">
+ <view class="eyebrow">GOOD FRIENDS, GOOD COMPANY.</view><view class="title">常聚的牌友。</view><view class="subtitle">点一位牌友，看看你们的相聚记录。</view>
+ <view class="list-context"><text>{{periodLabel}} · 按同桌场次排序</text><text class="list-count">{{total}} 位</text></view>
+ <view wx:if="{{loading}}" class="list-loading">正在读取牌友…</view>
+ <view wx:elif="{{error}}" class="panel empty"><view class="error" role="alert">{{error}}</view><button class="secondary" bindtap="refresh">重试</button></view>
+ <view wx:else class="panel"><view wx:for="{{friends}}" wx:key="name" class="friend friend-entry" bindtap="open" data-name="{{item.name}}" role="button" aria-label="查看与{{item.name}}的相关对局"><text class="friend-rank">{{index+1}}</text><view class="avatar {{item.color}}">{{item.initial}}</view><view class="friend-content"><view class="friend-title">{{item.name}}</view><view class="friend-caption">同桌 {{item.count}} 场 · 你 {{item.signed}} 分</view></view><text class="chevron">›</text></view><view wx:if="{{!friends.length}}" class="empty">这个时间里，还没有同桌牌友。</view></view>
+ <button class="secondary list-back" bindtap="back">返回数据分析</button>
+</view>
