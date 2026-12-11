@@ -1,6 +1,9 @@
 // 云端状态存储：每个用户一条文档，数据与微信身份绑定。
 // 集合权限设为「仅创建者可读写」，客户端查询自动按 openid 隔离。
 const COLLECTION = 'queyou_state';
+// 自己的文档 id 缓存起来：写入时不再每次先 findMine 查一遍，省一次数据库往返。
+// 清缓存/换设备后缓存消失，会自动回退到 findMine 重新定位，不会写错文档。
+const DOC_ID_CACHE = '__queyou_docid_';
 
 function db() {
   if (!wx.cloud) throw new Error('云开发未初始化，请在微信开发者工具中开通云开发');
@@ -51,11 +54,27 @@ async function readState() {
   return fresh;
 }
 
+// 取缓存的文档 id，读不到就空。
+function cachedDocId() {
+  try { return wx.getStorageSync(DOC_ID_CACHE) || ''; } catch (e) { return ''; }
+}
+
 // 整份覆盖写入。state 是已通过 core.validate 的完整状态。
+// 有缓存 id 直接 set（1 次往返）；文档被删/换设备时 set 可能失败，回退到 findMine 重新定位。
 async function writeState(state) {
   const data = { ...state };
   delete data._id;
   delete data._openid;
+  const id = cachedDocId();
+  if (id) {
+    try {
+      await collection().doc(id).set({ data });
+      return;
+    } catch (e) {
+      // 缓存 id 失效（文档被删或换设备），清掉后走完整路径
+      try { wx.removeStorageSync(DOC_ID_CACHE); } catch (x) { /* 忽略 */ }
+    }
+  }
   try {
     const found = await findMine();
     if (!found) {
@@ -63,9 +82,10 @@ async function writeState(state) {
       return;
     }
     await collection().doc(found._id).set({ data });
+    try { wx.setStorageSync(DOC_ID_CACHE, found._id); } catch (e) { /* 缓存失败不影响写入 */ }
   } catch (e) {
     throw new Error('保存失败，请检查网络与集合权限；本次修改未写入：' + (e && e.message ? e.message : ''));
   }
 }
 
-module.exports = { COLLECTION, emptyState, readState, writeState };
+module.exports = { COLLECTION, emptyState, readState, writeState, DOC_ID_CACHE };

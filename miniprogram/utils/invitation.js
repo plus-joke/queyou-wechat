@@ -14,6 +14,9 @@ function parse(value){
  const params={};for(const part of (text.split('?')[1]||'').split('&')){const i=part.indexOf('=');if(i<0)continue;try{params[part.slice(0,i)]=decodeURIComponent(part.slice(i+1));}catch(e){throw new Error('邀请二维码内容不正确');}}
  const code=params.code||params.room||params.scene;
  if(/^\d{6}$/.test(code||'')){let invite;if(params.invite){try{invite=JSON.parse(params.invite);}catch(e){throw new Error('邀请二维码内容不正确');}}return {code,invite};}
+ // 朋友直接粘贴一段文字也行，只要里面有 6 位房间号。
+ const found=text.match(/(?:^|\D)(\d{6})(?:\D|$)/);
+ if(found)return {code:found[1]};
  throw new Error('未识别到雀友记邀请，请扫描牌桌邀请二维码或输入房间号');
 }
 async function scan(){

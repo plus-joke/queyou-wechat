@@ -3,5 +3,12 @@
 module.exports = {
   mode: 'cloud',
   env: '',
-  schemaVersion: 3
+  schemaVersion: 3,
+  // 「我的 → 联系我们」里展示的联系方式：填哪个就显示哪个，都留空则只显示提示与版本信息。
+  // 这里的内容所有用户都能看到，只填愿意公开的微信号或邮箱，不要填手机号。
+  contact: {
+    wechat: '15870851379',
+    email: 'xunliang0820@163.com',
+    note: '遇到问题、想提建议，或者觉得分数算得不对，都可以直接找我。'
+  }
 };

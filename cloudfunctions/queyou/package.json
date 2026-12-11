@@ -1,0 +1,9 @@
+{
+  "name": "queyou",
+  "version": "1.0.0",
+  "description": "雀友记云函数：共享牌桌 + 小程序码",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3"
+  }
+}

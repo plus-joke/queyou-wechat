@@ -131,7 +131,8 @@ test('开一桌直达创建页，中间入口页已移除', () => {
   assert.match(read('pages/index/index.js'), /joinRoom\(\)\{wx\.navigateTo\(\{url:'\/pages\/join\/join'\}\)/, '大厅仍有加入入口');
   const join = read('pages/join/join.wxml');
   assert.match(join, /maxlength="6"/, '加入页仍可输入 6 位房间号');
-  assert.match(join, /minicode-placeholder\.png/, '加入页仍展示房间码图');
+  assert.match(join, /src="\{\{codeImage\}\}"/, '加入页展示真实房间小程序码');
+  assert.doesNotMatch(join, /minicode-placeholder/, '不再用占位图');
 });
 
 test('全站无数据提示共用一套排版', () => {

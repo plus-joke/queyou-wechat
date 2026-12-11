@@ -19,9 +19,21 @@ function gamePath(shareId) {
   return '/pages/share/share?id=' + encodeURIComponent(shareId);
 }
 
-function invitePath(room, invitation) {
-  return '/pages/index/index?room=' + encodeURIComponent(room.code) +
-    (invitation ? '&invite=' + encodeURIComponent(JSON.stringify(invitation)) : '');
+// 牌桌在云端共享，分享链接只要带房间号，不再把整份邀请 JSON 塞进 URL。
+function invitePath(room) {
+  return '/pages/index/index?room=' + encodeURIComponent(room.code);
+}
+
+// 复制给牌友的内容：能直接看懂、能直接照着操作，不是一串 JSON。
+function inviteText(room, profile) {
+  if (!room) return '';
+  const who = room.hostName ? room.hostName + ' 的' : '';
+  const seats = (room.players || []).filter((p) => p.name).length;
+  return [
+    '雀友记 · ' + who + '「' + room.name + '」',
+    '房间号 ' + room.code + '（已入座 ' + seats + '/4）',
+    '打开雀友记小程序 → 加入牌桌 → 输入房间号 ' + room.code + ' 即可入座'
+  ].join('\n');
 }
 
 function inviteToken(invitation) {
@@ -46,6 +58,9 @@ function parseToken(text) {
     return { type: 'invite', code: invite.room.code, invite };
   }
   if (/^\d{6}$/.test(value)) return { type: 'code', code: value };
+  // 允许直接粘贴朋友发来的整段文字，只要里面有 6 位房间号。
+  const found = value.match(/(?:^|\D)(\d{6})(?:\D|$)/);
+  if (found) return { type: 'code', code: found[1] };
   throw new Error('未识别的口令，请粘贴完整的雀友记分享口令');
 }
 
@@ -92,4 +107,4 @@ function pageTimeline(name) {
   return { title: titleOf(name) };
 }
 
-module.exports = { SHARE_TOKEN_PREFIX, INVITE_TOKEN_PREFIX, gameTitle, inviteTitle, gamePath, invitePath, inviteToken, gameToken, parseToken, summary, HOME_PATH, PAGE_TITLES, titleOf, pageShare, pageTimeline };
+module.exports = { SHARE_TOKEN_PREFIX, INVITE_TOKEN_PREFIX, gameTitle, inviteTitle, gamePath, invitePath, inviteText, inviteToken, gameToken, parseToken, summary, HOME_PATH, PAGE_TITLES, titleOf, pageShare, pageTimeline };

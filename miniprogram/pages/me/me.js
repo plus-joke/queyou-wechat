@@ -2,8 +2,9 @@ const share=require('../../utils/share');
 const ledger=require('../../services/ledger');const view=require('../../utils/ledger-view');
 const avatar=require('../../utils/profile-avatar');
 const privacy=require('../../utils/privacy');
+const config=require('../../config');
 Page({onShareAppMessage(){return share.pageShare('me');},onShareTimeline(){return share.pageTimeline('me');},
- data:{profile:{name:'雀友'},stats:{},edit:false,name:'',draftAvatar:'',profileAvatarBroken:false,draftAvatarBroken:false,reviewFailed:false,help:'',error:'',local:true,backup:false,backupText:'',backupInfo:'',busy:false,privacyTip:'',checking:false,privacyReport:''},
+ data:{profile:{name:'雀友'},stats:{},edit:false,name:'',draftAvatar:'',profileAvatarBroken:false,draftAvatarBroken:false,reviewFailed:false,help:'',error:'',local:true,backup:false,backupText:'',backupInfo:'',busy:false,privacyTip:'',checking:false,privacyReport:'',contactOpen:false,contact:Object.assign({wechat:'',email:'',note:''},config.contact||{}),contactCopied:''},
  stopEvent(){},
  onShow(){this.refresh();},async refresh(){try{const s=await ledger.load();this.setData({profileAvatarBroken:false,profile:s.profile,initial:s.profile.name.slice(0,1),stats:view.stats(s.history,s.profile),demo:!!s.demo,error:''});}catch(e){this.setData({error:e.message});}},
  edit(){this.setData({edit:true,name:this.data.profile.name,draftAvatar:this.data.profile.avatar||'',draftAvatarBroken:false,reviewFailed:false,error:'',privacyTip:'',privacyReport:''});},
@@ -54,7 +55,25 @@ Page({onShareAppMessage(){return share.pageShare('me');},onShareTimeline(){retur
  // 微信头像原生能力：单独入口，能力可用时才会打开微信头像选择器。
  chooseAvatar(e){if(this.data.busy)return;if(e.detail&&e.detail.avatarUrl)this.setData({draftAvatar:e.detail.avatarUrl,draftAvatarBroken:false,error:'',privacyTip:''});},
  avatarError(e){const data=e.currentTarget&&e.currentTarget.dataset||{},draft=data.kind==='draft',current=draft?this.data.draftAvatar:this.data.profile.avatar;if(data.src&&data.src!==current)return;this.setData({[draft?'draftAvatarBroken':'profileAvatarBroken']:true});},
- close(){if(this.data.busy)return;this.setData({edit:false,help:'',backup:false,error:'',privacyTip:'',privacyReport:''});},
+ close(){if(this.data.busy)return;this.setData({edit:false,help:'',backup:false,contactOpen:false,error:'',privacyTip:'',privacyReport:'',contactCopied:''});},
+ // 联系我们：联系方式来自 config.js，没填就只给「复制版本信息」，不留死路。
+ contact(){this.setData({contactOpen:true,error:'',contactCopied:''});},
+ // 反馈时附上版本信息，省得来回问「你什么机型、什么基础库」。
+ versionText(){
+  let base='未知',platform='未知',wechat='未知';
+  try{
+   const info=(typeof wx.getAppBaseInfo==='function'&&wx.getAppBaseInfo())||(typeof wx.getSystemInfoSync==='function'&&wx.getSystemInfoSync())||{};
+   base=info.SDKVersion||base;platform=info.platform||info.system||platform;wechat=info.version||wechat;
+  }catch(e){}
+  return '雀友记 v3.14 · 基础库 '+base+' · '+platform+' · 微信 '+wechat;
+ },
+ copyContact(e){
+  const kind=(e&&e.currentTarget&&e.currentTarget.dataset||{}).kind||'';
+  const c=this.data.contact||{};
+  const data=kind==='wechat'?(c.wechat||''):kind==='email'?(c.email||''):this.versionText();
+  if(!data){wx.showToast({title:'还没有可复制的内容',icon:'none'});return;}
+  wx.setClipboardData({data,success:()=>{this.setData({contactCopied:kind==='wechat'?'微信号已复制':kind==='email'?'邮箱已复制':'版本信息已复制'});wx.showToast({title:'已复制',icon:'success'});},fail:()=>this.setData({error:'复制失败，请重试'})});
+ },
  async save(e){
   if(this.data.busy)return;const submitted=e&&e.detail&&e.detail.value;const name=submitted&&typeof submitted.nickname==='string'?submitted.nickname:this.data.name;this.setData({name:String(name).trim(),busy:true,error:''});let savedPath='';
   try{if(!this.data.name.trim())throw new Error('昵称不能为空');if(this.data.reviewFailed)throw new Error('昵称未通过微信校验，请修改后重试');if(this.data.name.trim().length>32)throw new Error('昵称最多 32 个字');

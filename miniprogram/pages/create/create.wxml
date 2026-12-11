@@ -4,6 +4,6 @@
   <view class="create-field"><view class="name-label-row"><text class="field-label">牌桌名称</text><button class="text-button" bindtap="shuffleName" disabled="{{busy}}">换个有趣的 ›</button></view><input class="input create-input" data-field="name" value="{{name}}" disabled="{{busy}}" maxlength="20" placeholder="比如：{{suggestedName}}" bindinput="input"/></view>
   <view class="create-field"><text class="field-label">我的昵称</text><input class="input create-input" data-field="nickname" value="{{nickname}}" disabled="{{busy}}" maxlength="32" placeholder="填写本场使用的昵称" bindinput="input"/><view class="field-note">已带入个人资料，可修改本场使用的名字。</view></view>
  </view>
- <view class="panel create-card"><view class="form-heading"><text>牌友怎么进来</text><text class="form-tag">自动入座</text></view><view class="friends-explain">开桌后把房间号或邀请发给牌友，他们扫码或输入房间号就能自己入座，这里不用填名字。</view></view>
+ <view class="panel create-card"><view class="form-heading"><text>牌友怎么进来</text><text class="form-tag">自动入座</text></view><view class="friends-explain">开桌后你就是这桌的房主，牌桌和分数都存在云端。把房间号或邀请发给牌友，他们扫码或输入房间号就能自己入座，这里不用填名字。</view></view>
  <view wx:if="{{error}}" class="error" role="alert">{{error}}</view><button class="primary create-submit" bindtap="create" loading="{{busy}}" disabled="{{busy}}">创建记分桌</button><view class="create-footnote">只记输赢，让相聚更轻松。</view>
 </view>

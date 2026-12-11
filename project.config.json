@@ -1,5 +1,5 @@
 {
-  "description": "雀友记原生微信小程序，无后端 JSON mock 模式",
+  "description": "雀友记原生微信小程序，云开发（共享牌桌 + 小程序码）",
   "projectname": "queyou-mahjong",
   "appid": "wx596ab990a9ebcbb7",
   "compileType": "miniprogram",
@@ -33,5 +33,6 @@
   },
   "condition": {},
   "simulatorPluginLibVersion": {},
-  "editorSetting": {}
+  "editorSetting": {},
+  "cloudfunctionRoot": "cloudfunctions/"
 }

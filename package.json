@@ -1,10 +1,12 @@
 {
   "name": "queyou-wechat-miniprogram",
-  "version": "3.13.0",
+  "version": "3.14.0",
   "private": true,
   "description": "雀友记：原生微信小程序，云端云数据库存储",
   "scripts": {
+    "pretest": "node scripts/sync-core.cjs",
     "test": "node --require ./tests/cloud-mock.cjs --test tests/*.cjs",
+    "sync:core": "node scripts/sync-core.cjs",
     "build:seed": "node scripts/build-seed.cjs",
     "generate:data": "node scripts/generate-demo.cjs",
     "validate:data": "node scripts/build-seed.cjs"

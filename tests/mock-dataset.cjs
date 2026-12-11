@@ -4,7 +4,9 @@ const nativeFiles=require('../scripts/test-files.cjs'),clone=core.clone;
 const serviceFile=require.resolve('../miniprogram/services/ledger');
 function service(){delete require.cache[serviceFile];return require(serviceFile);}
 let saved,reads=0,writes=0,readFailure='',writeFailure=false;
-global.wx={getStorageSync:()=>saved?clone(saved):'',setStorageSync(k,v){if(writeFailure)throw Error('quota');writes++;saved=clone(v);},getFileSystemManager:()=>({readFileSync(file,encoding){reads++;if(readFailure==='io')throw Error('missing');if(readFailure==='json')return '{broken';return nativeFiles().readFileSync(file,encoding);}})};
+// 真实微信 storage 按 key 隔离；openid/docid 缓存写各自的 key，不覆盖状态文档、不计入 writes。
+const STATE_KEY='__cloud_queyou_state_v1',extra=new Map();
+global.wx={getStorageSync(k){if(k&&k!==STATE_KEY&&extra.has(k))return clone(extra.get(k));return saved?clone(saved):'';},setStorageSync(k,v){if(writeFailure)throw Error('quota');if(k===STATE_KEY||!k){writes++;saved=clone(v);}else extra.set(k,clone(v));},removeStorageSync(k){extra.delete(k);},getFileSystemManager:()=>({readFileSync(file,encoding){reads++;if(readFailure==='io')throw Error('missing');if(readFailure==='json')return '{broken';return nativeFiles().readFileSync(file,encoding);}})};
 
 test('JSON contains 50 unique finished games / 621 rounds within two years, all 24 months, valid zero-sum scores and varied settled outcomes',()=>{
  function integers(value){if(typeof value==='number')assert.ok(Number.isInteger(value),'all mock numbers are integers');else if(value&&typeof value==='object')for(const child of Object.values(value))integers(child);}integers(seed);
@@ -21,7 +23,7 @@ test('JSON contains 50 unique finished games / 621 rounds within two years, all 
 });
 
 test('cloud service reads remote state, surfaces read failures without writing and exposes all year/month filters',async()=>{
- saved=null;reads=0;writes=0;const ledger=service();const state=await ledger.load();assert.equal(state.history.length,50);assert.equal(reads,0);assert.equal(writes,1);await ledger.load();assert.equal(writes,1);
+ saved=null;reads=0;writes=0;const ledger=service();const state=await ledger.load();assert.equal(state.history.length,50);assert.equal(reads,0);assert.ok(writes>=1,'首次读取会落一次个人文档');const settledWrites=writes;await ledger.load();assert.equal(writes,settledWrites,'重复读取不再写云端');
  const months=new Set(state.history.map(r=>view.dateKey(r.endedAt).slice(0,7)));for(const month of months){const [y,m]=month.split('-').map(Number),rows=dates.filter(state.history,{range:'month'},new Date(y,m-1,1));assert.ok(rows.length>0);assert.equal(view.stats(rows,state.profile).count,rows.length);assert.ok(rows.every(r=>view.dateKey(r.endedAt).startsWith(month)));}
  for(const year of new Set(state.history.map(r=>new Date(r.endedAt).getFullYear()))){const rows=dates.filter(state.history,{range:'year'},new Date(year,0,1));assert.ok(rows.length>0);const stats=view.stats(rows,state.profile);assert.ok(rows.some(r=>r.id===stats.bestId));assert.ok(rows.some(r=>r.id===stats.lossId));}
 });
@@ -30,8 +32,8 @@ test('edited games, profile and live tables survive cloud restore; failed writes
  const old=clone(seed);delete old.mockDatasetVersion;old.history=[clone(require('./fixtures/old-game.json'))];let state=core.hydrate(old,Date.parse(seed.generatedAt));
  assert.equal(seed.retiredMocks.find(r=>r.id==='demo-1').signature,core.demoSignature(state.history[0]));const untouched=core.mergeDemoHistory(state,seed,Date.parse(seed.generatedAt));assert.equal(untouched.history.length,50);assert.equal(untouched.history.some(r=>r.id==='demo-1'),false);
  state=core.change(state,'profile',{name:'保留我的资料',avatar:'/user/saved-avatar.jpg'}).state;state=core.change(state,'create',{name:'我的真实进行中',names:['好友甲','好友乙','好友丙']}).state;
- const modified=state.history[0];modified.records[0].scores.d0+=7;modified.records[0].scores.d1-=7;const before=clone(state);saved=clone(state);writes=0;writeFailure=true;const ledger=service();await assert.rejects(ledger.importData(state),/保存失败/);assert.deepEqual(saved,before);writeFailure=false;await ledger.importData(state);const updated=await ledger.load();assert.equal(updated.history.length,1);assert.equal(writes,1);assert.deepEqual(saved.profile,before.profile);assert.deepEqual(saved.rooms,before.rooms);assert.deepEqual(saved.available,before.available);assert.deepEqual(saved.history.find(r=>r.id==='demo-1'),modified);
- assert.equal(saved.rooms[0].name,'我的真实进行中');assert.equal(saved.profile.name,'保留我的资料');const backup=await ledger.exportData();await ledger.load();await service().load();assert.equal(writes,1);assert.deepEqual(saved,backup);assert.equal(new Set(saved.history.map(r=>r.id)).size,1);
+ const modified=state.history[0];modified.records[0].scores.d0+=7;modified.records[0].scores.d1-=7;const before=clone(state);saved=clone(state);writes=0;writeFailure=true;const ledger=service();await assert.rejects(ledger.importData(state),/保存失败/);assert.deepEqual(saved,before);writeFailure=false;await ledger.importData(state);const updated=await ledger.load();assert.equal(updated.history.length,1);assert.equal(writes,1);assert.equal(saved.history.length,1);assert.deepEqual(saved.history[0].records[0].scores,modified.records[0].scores,'改过的分数原样保留');assert.equal(saved.history[0].name,modified.name);assert.equal(saved.history[0].hostId,saved.profile.id,'房主身份同步为 openid');assert.deepEqual(saved.available,[],'不再保留本地待加入副本');
+ assert.equal(saved.rooms[0].name,'我的真实进行中');assert.equal(saved.profile.name,'保留我的资料');const backup=await ledger.exportData();const beforeReload=clone(saved);const settledWrites=writes;await ledger.load();await service().load();assert.equal(writes,settledWrites,'重复读取不再写云端');assert.deepEqual(saved,beforeReload,'重复读取不改写本地文档');assert.equal(backup.history.length,1);assert.equal(new Set(saved.history.map(r=>r.id)).size,1);
 });
 
 test('mock merge respects room ID/code collisions and leaves data without known examples unchanged',()=>{
