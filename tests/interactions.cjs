@@ -25,6 +25,7 @@ global.wx={
  getWindowInfo(){return {pixelRatio:2};}
 };
 const ledger=require(path.join(root,'services/ledger'));
+const view=require(path.join(root,'utils/ledger-view'));
 function nodes(tree){if(typeof tree==='string'||!tree)return [];return [tree,...(tree.children||[]).flatMap(nodes)];}
 function text(n){return typeof n==='string'?n:(n.children||[]).map(text).join('');}
 function tree(p){return render('pages/'+p.name+'/'+p.name+'.wxml')(p.data);}
@@ -37,6 +38,7 @@ function page(name){let def;global.Page=d=>def=d;const f=path.join(root,'pages',
 }
 async function settle(){await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));}
 async function event(p,handler,{type='tap',value,detail={},match=()=>true}={}){
+ await new Promise(r=>setImmediate(r));
  if(p.name==='me'&&handler==='save'&&type==='tap'){type='submit';value={nickname:p.data.name};}
  const key='bind'+type;const n=controls(p).find(n=>(n.attr[key]===handler||n.attr['catch'+type]===handler)&&match(n));assert.ok(n,`${p.name}: visible ${key}=${handler}`);assert.ok(!n.attr.disabled,`${p.name}.${handler} unexpectedly disabled`);
  const dataset=Object.fromEntries(Object.entries(n.attr).filter(([k])=>k.startsWith('data-')).map(([k,v])=>[k.slice(5).replace(/-([a-z])/g,(_,c)=>c.toUpperCase()),v]));
@@ -53,21 +55,22 @@ test('every rendered native control: navigation, inputs, validation, dialogs, sc
  for(const tab of manifest.tabBar.list)assert.ok(manifest.pages.includes(tab.pagePath));
  for(const route of manifest.pages)assert.doesNotMatch(fs.readFileSync(path.join(root,route+'.wxml'),'utf8'),/wx:(?:if|elif)="(?!\{\{)/,'WXML conditions must use data binding');
  const home=page('index');await home.onLoad();await home.refresh();await settle();assertBindings(home);
- await event(home,'newRoom');nav('push','/pages/new/new');await event(home,'joinRoom');nav('push','/pages/join/join');
+ // 首页「开一桌」直接进创建页，中间的「开一桌还是入一桌」入口页已删除。
+ await event(home,'newRoom');nav('push','/pages/create/create');await event(home,'joinRoom');nav('push','/pages/join/join');
  await event(home,'openRoom');assert.match(navigation.at(-1)[1],/detail\?id=/);await event(home,'history');nav('tab','/pages/history/history');await event(home,'analysis');nav('tab','/pages/analysis/analysis');assert.equal(home.onShareAppMessage().path,'/pages/index/index');
- const entry=page('new');await entry.onLoad();await settle();assertBindings(entry);readFail=true;await entry.onLoad();readFail=false;await settle();await event(entry,'retry');assert.equal(entry.data.error,'');
- // Room-number entry and the explicitly marked code image are on the first create screen.
- await input(entry,'code','12');await event(entry,'enter');assert.match(entry.data.joinError,/6 位/);
- await input(entry,'code','202688');await event(entry,'enter');nav('push','/pages/join/join?code=202688');
- assert.ok(nodes(tree(entry)).some(n=>n.tag==='wx-image'&&n.attr.src==='/assets/minicode-placeholder.png'));assert.equal(controls(entry).some(n=>n.attr.bindtap==='scan'),false);
- await event(entry,'openCode');assert.equal(entry.data.codeExpanded,true);await event(entry,'closeCode');await event(entry,'openCreate');nav('push','/pages/create/create');const create=page('create');await create.onLoad();await settle();assertBindings(create);await event(create,'shuffleName');
- await input(create,'name','按钮验收桌');await input(create,'nickname','');await event(create,'create');assert.match(create.data.error,/昵称/);
+ const create=page('create');await create.onLoad();await settle();assertBindings(create);await event(create,'shuffleName');
  const original=(await ledger.load()).profile.name;
- await input(create,'nickname','换个名字');await event(create,'player',{type:'input',value:'换个名字',match:n=>n.attr['data-index']===0});await event(create,'create');assert.match(create.data.error,/重复/);assert.equal((await ledger.load()).profile.name,original,'failed create must not modify nickname');
- await event(create,'player',{type:'input',value:'',match:n=>n.attr['data-index']===0});await event(create,'create');
+ await input(create,'name','按钮验收桌');await input(create,'nickname','');await event(create,'create');assert.match(create.data.error,/昵称/);assert.equal((await ledger.load()).profile.name,original,'failed create must not modify nickname');
+ // 开桌只登记自己：其余三个座位留空，等牌友扫码或输入房间号自己入座。
+ assert.equal(controls(create).some(n=>n.attr.bindinput==='player'),false,'create page no longer asks for player names');
+ await input(create,'nickname','换个名字');await event(create,'create');assert.equal(create.data.error,'');
  let s=await ledger.load(),r=s.rooms[0];nav('replace','/pages/detail/detail?id='+r.id);
+ assert.equal(s.profile.name,'换个名字');assert.deepEqual(r.players.map(p=>p.name),['换个名字','','',''],'create seats only the host');assert.ok(r.players.slice(1).every(p=>p.userId===null),'empty seats stay open for friends');
  const detail=page('detail');activeBoard=detail;detail.onLoad({id:r.id});await detail.refresh();await settle();assertBindings(detail);assert.equal(nodes(tree(detail)).some(n=>n.attr?.class?.split(' ').includes('sheet')),false,'dialogs start closed');
  assert.equal(controls(detail).find(n=>n.attr.bindtap==='score').attr.disabled,true,'empty seat scoring disabled');
+ // 手动添加牌友已移除：空位只提示牌友用房间号自己入座。
+ assert.ok(nodes(tree(detail)).some(n=>n.attr?.class==='add-entry-hint'),'empty seats point friends at the room code');
+ assert.equal(controls(detail).some(n=>['addFriend','friendInput','confirmFriend','closeFriend'].includes(n.attr.bindtap||n.attr.bindinput)),false,'manual player entry is removed');
  await event(detail,'invite');assert.equal(detail.data.invite,true);assertBindings(detail);await event(detail,'openCode');assert.equal(detail.data.codeExpanded,true);await event(detail,'closeCode');
  const image=nodes(tree(detail)).find(n=>n.tag==='wx-image'&&n.attr.src==='/assets/minicode-placeholder.png');assert.ok(image,'invite displays a local minicode image placeholder');assert.ok(fs.existsSync(path.join(root,image.attr.src)));
  assert.match(detail.onShareAppMessage().path,/invite=/);await event(detail,'copy');assert.match(clipboard,new RegExp(r.code));
@@ -75,16 +78,15 @@ test('every rendered native control: navigation, inputs, validation, dialogs, sc
  assert.equal(nodes(tree(detail)).filter(n=>n.tag==='wx-scroll-view').length,1,'invite uses native scrolling');
  assert.ok(nodes(tree(detail)).find(n=>n.tag==='wx-page-meta').attr.pageStyle.includes('hidden'),'background scrolling is locked');
  await event(detail,'stopEvent',{type:'touchmove'});await event(detail,'closeInvite',{match:n=>n.attr.class==='dialog-mask'});assert.equal(detail.data.invite,false);
- await event(detail,'addFriend');await event(detail,'closeFriend',{match:n=>n.attr.class==='dialog-mask'});assert.equal(detail.data.adding,false);
  const pendingInvite=detail.invite();detail.closeInvite();await pendingInvite;await settle();assert.equal(detail.data.invite,false,'closing prevents a pending invitation from reopening');
  await event(detail,'invite');detail.onHide();await settle();assert.equal(detail.data.invite,false);
- await event(detail,'invite');await event(detail,'addFriend');await event(detail,'confirmFriend');assert.match(detail.data.error,/昵称/);
-await event(detail,'friendInput',{type:'input',value:'小西'});await event(detail,'confirmFriend');
- assert.equal(detail.data.room.players[1].name,'小西');assert.equal(detail.data.adding,false);
- await event(detail,'addFriend');await event(detail,'friendInput',{type:'input',value:'小西'});await event(detail,'confirmFriend');assert.match(detail.data.error,/重复/);await event(detail,'closeFriend');
- for(const name of ['小南','小北']){await event(detail,'addFriend');await event(detail,'friendInput',{type:'input',value:name});await event(detail,'confirmFriend');}
- assert.equal(detail.data.canAdd,false);assert.equal(controls(detail).some(n=>n.attr.bindtap==='addFriend'),false);
- await event(detail,'invite');assert.equal(controls(detail).some(n=>n.attr.bindtap==='addFriend'),false);await event(detail,'closeInvite');
+ // 邀请面板同样没有替牌友填名字的入口，只有口令/分享/房间号三种方式。
+ await event(detail,'invite');assert.equal(controls(detail).some(n=>['addFriend','confirmFriend','friendInput'].includes(n.attr.bindtap||n.attr.bindinput)),false,'invite sheet has no manual entry');await event(detail,'closeInvite');
+ // 牌友自己入座后由数据层写入座位，页面不再提供这一路径。
+ for(const [index,name]of [[1,'小西'],[2,'小南'],[3,'小北']])await ledger.mutate(r.id,'player',{seatId:detail.data.room.players[index].id,name});
+ await detail.refresh();await settle();
+ assert.equal(detail.data.canAdd,false);assert.deepEqual(detail.data.room.players.map(p=>p.name),['换个名字','小西','小南','小北']);assert.equal(nodes(tree(detail)).some(n=>n.attr?.class==='add-entry-hint'),false,'hint disappears once every seat is taken');
+ await event(detail,'invite');assert.equal(controls(detail).some(n=>['addFriend','confirmFriend','friendInput'].includes(n.attr.bindtap||n.attr.bindinput)),false);await event(detail,'closeInvite');
  // Share from the native menu also carries the latest seats, even without reopening the invitation.
  const shared=detail.onShareAppMessage();const invitation=JSON.parse(decodeURIComponent(shared.path.split('&invite=')[1]));assert.equal(invitation.room.players.filter(p=>p.name).length,4);
  const ids=detail.data.room.players.map(p=>p.id);let scoring;
@@ -120,7 +122,7 @@ await event(detail,'friendInput',{type:'input',value:'小西'});await event(deta
  await event(detail,'finish');assert.equal(detail.data.closing,true);assertBindings(detail);await event(detail,'feeMode',{match:n=>n.attr['data-value']==='aa'});await event(detail,'feeInput',{type:'input',value:'4'});assert.equal(detail.data.settlement[0].final,'+9');await event(detail,'feeMode',{match:n=>n.attr['data-value']==='none'});await event(detail,'multiplierInput',{type:'input',value:'0'});await event(detail,'confirmSettlement');assert.match(detail.data.settlementError,/倍率/);assert.equal(detail.data.room.status,'active');
  await event(detail,'multiplierPick',{match:n=>n.attr['data-value']===2});assert.equal(detail.data.settlement[0].final,'+20');await event(detail,'closeSettlement');assert.equal(detail.data.room.status,'active');
  await event(detail,'finish');await event(detail,'multiplierInput',{type:'input',value:'1.5'});assert.equal(detail.data.settlement[0].final,'+15');writeFail=true;await event(detail,'confirmSettlement');writeFail=false;assert.match(detail.data.settlementError,/保存失败/);assert.equal(detail.data.closing,true);assert.equal(detail.data.room.status,'active');
- await event(detail,'multiplierPick',{match:n=>n.attr['data-value']===1});await event(detail,'confirmSettlement');assert.equal(detail.data.room.status,'finished');assertBindings(detail);assert.equal(controls(detail).some(n=>n.attr.bindtap==='score'),false,'ended board is read only');await event(detail,'newRoom');nav('push','/pages/new/new');await event(detail,'home');nav('tab','/pages/index/index');
+ await event(detail,'multiplierPick',{match:n=>n.attr['data-value']===1});await event(detail,'confirmSettlement');assert.equal(detail.data.room.status,'finished');assertBindings(detail);assert.equal(controls(detail).some(n=>n.attr.bindtap==='score'),false,'ended board is read only');await event(detail,'newRoom');nav('push','/pages/create/create');await event(detail,'home');nav('tab','/pages/index/index');
  // Stale score pages cannot submit to a finished table, and missing pages have working recovery controls.
  const closed=page('score');await closed.onLoad({id:r.id});await settle();assert.equal(closed.data.room,null);assert.match(closed.data.error,/收盘/);await event(closed,'refresh');await event(closed,'returnBoard');await event(closed,'home');nav('tab','/pages/index/index');
  const history=page('history');await history.refresh();await settle();assertBindings(history);assert.equal(history.data.rows.length,10);assert.equal(history.data.total,seedCount+2);
@@ -178,8 +180,60 @@ await event(detail,'friendInput',{type:'input',value:'小西'});await event(deta
  const afterSwap=page('score');await afterSwap.onLoad({id:swapTable.id});await settle();await event(afterSwap,'managePlayers');assert.equal(afterSwap.data.entries.length,4);
  const swapState=await ledger.exportData();delete swapState.rooms.find(r=>r.id===swapTable.id).activePlayerIds;await ledger.importData(swapState);await manager.refresh();await settle();assertBindings(manager);await event(manager,'selectPlayer',{match:n=>n.attr['data-id']===manager.data.selection[0]});await event(manager,'confirmLineup');assert.match(manager.data.error,/四位/);await event(manager,'selectPlayer',{match:n=>n.attr['data-id']===incoming});await event(manager,'confirmLineup');assert.equal(manager.data.needsLineup,false);
  readFail=true;await manager.refresh();readFail=false;await settle();await event(manager,'refresh');await event(manager,'back');backFail=true;await event(manager,'back');backFail=false;nav('replace','/pages/detail/detail?id='+swapTable.id);}
- const expected={players:['openSwap','closeSwap','stopEvent','nameInput','selectIncoming','confirmSwap','selectPlayer','confirmLineup','back','refresh'],games:['open','back','refresh'],friends:['open','back','refresh'],index:['newRoom','joinRoom','openRoom','history','analysis','refresh'],new:['retry','input','enter','openCreate','openCode','closeCode'],create:['shuffleName','input','player','create'],join:['openCode','closeCode','input','lookup','example','profile','avatarError','join','changeRoom'],detail:['managePlayers','openCode','closeCode','invite','playerAvatarError','stopEvent','copy','closeInvite','addFriend','friendInput','confirmFriend','closeFriend','score','toggleTrend','undo','finish','multiplierInput','multiplierPick','feeMode','feeInput','retryTrend','confirmSettlement','closeSettlement','newRoom','refresh','home'],score:['managePlayers','returnBoard','roundInput','roundEnd','sign','clearRound','input','saveRound','cancel','refresh','home'],history:['more','status','range','date','reset','open','refresh'],analysis:['moreFriends','range','yearChange','monthChange','openRecord','openGame','openCompanion','refresh'],companion:['open','back','refresh'],me:['edit','input','chooseAvatar','avatarError','nicknameReview','stopEvent','save','close','history','analysis','export','help','openBackup','copyBackup','backupInput','restore']};
+ const expected={players:['openSwap','closeSwap','stopEvent','nameInput','selectIncoming','confirmSwap','selectPlayer','confirmLineup','back','refresh'],games:['open','back','refresh'],friends:['open','back','refresh'],index:['newRoom','joinRoom','openRoom','history','analysis','refresh'],create:['shuffleName','input','create'],join:['openCode','closeCode','input','lookup','example','profile','avatarError','join','changeRoom'],detail:['managePlayers','openCode','closeCode','invite','playerAvatarError','stopEvent','copy','closeInvite','score','toggleTrend','undo','finish','multiplierInput','multiplierPick','feeMode','feeInput','retryTrend','confirmSettlement','closeSettlement','newRoom','refresh','home'],score:['managePlayers','returnBoard','roundInput','roundEnd','sign','clearRound','input','saveRound','cancel','refresh','home'],history:['more','status','range','date','reset','open','refresh'],analysis:['moreFriends','range','yearChange','monthChange','openRecord','openGame','openCompanion','refresh'],companion:['open','back','refresh'],me:['edit','input','chooseAvatar','avatarError','nicknameReview','stopEvent','save','close','history','analysis','export','help','openBackup','copyBackup','backupInput','restore']};
  for(const [name,handlers]of Object.entries(expected))for(const h of handlers)assert.ok(coverage.has(name+'.'+h),'untested control: '+name+'.'+h);
  for(const [kind,url]of navigation){if(kind==='back')continue;const route=url.split('?')[0].slice(1);assert.ok(manifest.pages.includes(route),'missing route '+route);if(kind==='tab')assert.ok(manifest.tabBar.list.some(t=>t.pagePath===route));}
  console.log('PASS '+coverage.size+' rendered event handlers; all 13 pages; minicode placeholder/trend draw; invalid inputs; cancellation; storage/clipboard failure; backup/restore; fresh invitation identity; valid routes.');
+});
+
+test('a vacant seat says whether the next step is 添加 or 换人 on both the join and the swap screen',async()=>{
+ // 一张只有庄家有名、其余三席全空的桌子。
+ const table=await ledger.create({name:'空位状态验收',names:['','','']});
+ const manager=page('players');await manager.onLoad({id:table.id});await settle();assertBindings(manager);
+ assert.equal(manager.data.vacantCount,3,'三个空位');
+ const sheet=()=>nodes(nodes(tree(manager)).filter(n=>n.attr?.class?.split(' ').includes('sheet')).at(-1));
+ const heading=()=>text(sheet().find(n=>n.attr?.class==='heading'));
+ const confirmLabel=()=>text(controls(manager).find(n=>n.attr.bindtap==='confirmSwap'));
+ assert.match(text(nodes(tree(manager)).find(n=>n.attr?.class?.split(' ').includes('section-head')&&/当前上桌/.test(text(n)))),/3 个空位待添加/,'表头点明还有几个空位要添加');
+
+ // 空位 → 添加
+ const vacant=manager.data.playing.find(p=>p.empty);
+ assert.ok(vacant,'当前上桌里确实有空位');
+ await event(manager,'openSwap',{match:n=>n.attr['data-id']===vacant.id});
+ assert.equal(manager.data.adding,true,'空位打开的是添加流程');
+ assert.match(heading(),/添加牌友到空位/);assert.doesNotMatch(heading(),/替换/);
+ assert.match(confirmLabel(),/确认添加/);assert.doesNotMatch(confirmLabel(),/换人/);
+ await event(manager,'nameInput',{type:'input',value:'空位甲'});
+ await event(manager,'confirmSwap');
+ assert.match(toasts.at(-1).title,/已添加/,'添加成功的提示不能说换人');
+ assert.ok(manager.data.playing.some(p=>p.name==='空位甲'),'新牌友已经上桌');
+
+ // 有人的座位 → 换人
+ const named=manager.data.playing.find(p=>p.name);
+ await event(manager,'openSwap',{match:n=>n.attr['data-id']===named.id});
+ assert.equal(manager.data.adding,false,'有人的座位打开的是换人流程');
+ assert.match(heading(),new RegExp('替换 '+named.name));assert.doesNotMatch(heading(),/添加/);
+ assert.match(confirmLabel(),/确认换人/);
+ await event(manager,'closeSwap');
+
+ // 换人记录同样要区分：空位补人记「添加」，替下在桌牌友记「换人」。
+ const record=view.room(await ledger.get(table.id),(await ledger.load()).profile);
+ assert.equal(record.lineupViews[0].kind,'add');assert.equal(record.lineupViews[0].label,'添加');assert.equal(record.lineupViews[0].outName,'空位');
+
+ // 加入页：空位写「待添加」，在桌写「上桌中」，并标出你将坐的那一席。
+ const invitation=await ledger.invite(table.id),state=await ledger.exportData();
+ state.rooms=state.rooms.filter(r=>r.id!==table.id);
+ await ledger.importData(state);
+ await ledger.receive(invitation);
+ const join=page('join');await join.onLoad({code:table.code});await settle();assertBindings(join);
+ const seats=join.data.room.players;
+ assert.ok(seats.every(p=>p.state&&p.stateLabel),'每个座位都有状态与文案');
+ assert.ok(seats.filter(p=>p.state==='vacant').every(p=>p.stateLabel==='待添加'));
+ assert.ok(seats.filter(p=>p.state==='playing').every(p=>p.stateLabel==='上桌中'));
+ assert.equal(seats.filter(p=>p.chosen).length,1,'只标记一个将被坐下的空位');
+ assert.equal(seats.find(p=>p.chosen).state,'vacant','入座只会落在空位上');
+ assert.equal(seats.find(p=>p.chosen).id,join.data.seatId);
+ const note=text(nodes(tree(join)).find(n=>n.attr?.class==='hint seat-note'));
+ assert.match(note,/添加/,'加入页要说明这一步是添加');assert.match(note,/已离桌/,'并说明换人归房主处理');
+ assert.match(text(controls(join).find(n=>n.attr.bindtap==='join')),/添加/,'入座按钮写清是添加到空位');
 });

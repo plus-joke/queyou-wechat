@@ -1,7 +1,8 @@
+const share=require('../../utils/share');
 const ledger=require('../../services/ledger');
 const view=require('../../utils/ledger-view');
 const lists=require('../../utils/list-filter');
-Page({
+Page({onShareAppMessage(){return share.pageShare('history');},onShareTimeline(){return share.pageTimeline('history');},
  data:{rows:[],total:0,hasMore:false,status:'all',range:'all',startDate:'',endDate:'',today:'',error:'',dateError:'',activeCount:0,finishedCount:0},
  onShow(){this.refresh();},
  async refresh(){try{const s=await ledger.load();this.state=s;const today=view.dateKey(new Date());this.setData({today,startDate:this.data.startDate||today.slice(0,8)+'01',endDate:this.data.endDate||today,error:'',activeCount:s.rooms.length,finishedCount:s.history.length});this.filterRows();}catch(e){this.setData({error:e.message});}},

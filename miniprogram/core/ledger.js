@@ -161,7 +161,9 @@
     const r = [...s.rooms, ...s.available, ...s.history].find((r2) => r2.code === String(code));
     if (!r) fail("\u6CA1\u6709\u627E\u5230\u8FD9\u5F20\u724C\u684C\uFF0C\u8BF7\u6838\u5BF9\u623F\u95F4\u53F7\u6216\u6253\u5F00\u5B8C\u6574\u9080\u8BF7\u94FE\u63A5");
     if (r.status === "finished") fail("\u8FD9\u5F20\u724C\u684C\u5DF2\u7ECF\u7ED3\u675F\uFF0C\u53EF\u4EE5\u5728\u5386\u53F2\u4E2D\u56DE\u770B");
-    return { id: r.id, code: r.code, name: r.name, joined: s.rooms.some((x) => x.id === r.id), players: r.players.map((p) => ({ ...clone(p), occupied: !!p.userId || !!p.name || !currentPlayers(r).some(x=>x.id===p.id) })) };
+    // onTable 区分三种座位：真空位（可直接添加）、已离桌（需房主换回）、正在桌上。
+    const active = currentPlayers(r);
+    return { id: r.id, code: r.code, name: r.name, joined: s.rooms.some((x) => x.id === r.id), players: r.players.map((p) => ({ ...clone(p), onTable: active.some((x) => x.id === p.id), occupied: !!p.userId || !!p.name || !active.some(x => x.id === p.id) })) };
   }
   function change(source, action, input = {}) {
     const s = normalize(source);

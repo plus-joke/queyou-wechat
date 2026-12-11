@@ -1,0 +1,11 @@
+<view class="share-page">
+  <view wx:if="{{error}}" class="empty">{{error}}<button class="secondary form-submit" bindtap="refresh">重试</button><button class="text-button" bindtap="home">回到大厅</button></view>
+  <view wx:elif="{{loading}}" class="empty">正在打开牌局回顾…</view>
+  <block wx:else>
+    <view class="share-head"><view class="eyebrow">A GAME WORTH REMEMBERING.</view><view class="title">{{room.name}}</view><view class="subtitle">{{room.date}} · 共 {{room.count}} 局 · 来自 {{room.multiplier}} 倍结算</view><view class="notice">朋友分享的只读牌局 · {{room.mySigned}} 分为分享者本场净得分</view></view>
+    <view class="panel section"><view class="section-head"><text class="heading">参与者净得分</text><text class="meta">倍率与台费已结算</text></view><view class="participants"><view wx:for="{{room.players}}" wx:key="id" class="participant"><view class="participant-avatar {{item.color}}"><text>{{item.initial}}</text></view><view class="participant-name">{{item.name}}</view><view class="participant-score {{item.tone}}">{{item.signed}}</view><view class="participant-fee">台费 {{item.feeShare}} 分</view></view></view></view>
+    <view class="panel section"><view class="section-head"><text class="heading">逐局分数</text><text class="meta">原始输赢 · 分</text></view><scroll-view scroll-x="{{true}}" class="score-table-scroll"><view class="score-table"><view class="table-row table-head"><view class="round-cell">项目</view><view wx:for="{{room.recordViews[0].scores}}" wx:key="id" class="score-cell">{{item.name}}</view></view><block wx:for="{{room.recordViews}}" wx:key="id"><view class="table-row"><view class="round-cell">第 {{item.index}} 局</view><view wx:for="{{item.scores}}" wx:for-item="p" wx:key="id" class="score-cell {{p.tone}}">{{p.value}}</view></view><view class="table-note">{{item.time}}<text wx:if="{{item.note}}"> · {{item.note}}</text></view></block></view></scroll-view></view>
+    <view wx:if="{{room.feeTotal}}" class="panel section"><view class="section-head"><text class="heading">台费</text><text class="meta">收盘均 A · 只扣一次</text></view><view class="table-note">本场台费 {{room.feeTotal}} 分，按参与者分摊，不乘倍率。</view></view>
+    <view class="board-dock"><button class="primary" open-type="share">转发给牌友</button><button class="secondary" bindtap="home">我也要记分</button></view>
+  </block>
+</view>

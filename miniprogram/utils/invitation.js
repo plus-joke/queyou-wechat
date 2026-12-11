@@ -1,7 +1,13 @@
 const ledger=require('../services/ledger');
-function encode(invitation){return 'queyou-invite:'+JSON.stringify(invitation);}
+const share=require('./share');
+function encode(invitation){return share.inviteToken(invitation);}
 function parse(value){
  const text=String(value||'').trim();
+ if(text.startsWith(share.SHARE_TOKEN_PREFIX)||text.startsWith(share.INVITE_TOKEN_PREFIX)){
+  const token=share.parseToken(text);
+  if(token.type==='game')return {shareId:token.shareId};
+  if(token.type==='invite')return {code:token.code,invite:token.invite};
+ }
  if(/^\d{6}$/.test(text))return {code:text};
  if(/^queyou-local:\d{6}$/.test(text))return {code:text.slice(-6)};
  if(text.startsWith('queyou-invite:')){let invite;try{invite=JSON.parse(text.slice(14));}catch(e){throw new Error('邀请二维码内容不完整');}if(!invite||invite.kind!=='queyou-local-invite'||invite.version!==1||!invite.room)throw new Error('邀请二维码内容不正确');return {code:invite.room.code,invite};}

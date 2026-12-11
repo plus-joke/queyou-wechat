@@ -1,7 +1,8 @@
+const share=require('../../utils/share');
 const ledger=require('../../services/ledger');
 const view=require('../../utils/ledger-view');
 const lists=require('../../utils/list-filter');
-Page({
+Page({onShareAppMessage(){return share.pageShare('friends');},
  data:{friends:[],total:0,periodLabel:'全部时间',loading:true,error:''},
  onLoad(options={}){this.options=options;return this.refresh();},
  onShow(){if(this.options)return this.refresh();},

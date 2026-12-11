@@ -1,7 +1,8 @@
+const share=require('../../utils/share');
 const ledger=require('../../services/ledger');
 const view=require('../../utils/ledger-view');
 const dates=require('../../utils/date-range');
-Page({
+Page({onShareAppMessage(){return share.pageShare('companion');},
  data:{name:'',rows:[],total:'0',count:0,periodLabel:'全部时间',error:''},
  onLoad(options={}){this.options=options;this.setData({name:String(options.name||'')});return this.refresh();},
  onShow(){if(this.options)return this.refresh();},

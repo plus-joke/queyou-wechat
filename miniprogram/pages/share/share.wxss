@@ -1,0 +1,31 @@
+.share-page{padding:32rpx 28rpx 180rpx;min-height:100vh;box-sizing:border-box}
+.share-head{padding:24rpx 8rpx 40rpx}
+.eyebrow{font-size:20rpx;letter-spacing:3rpx;color:#8b967e;text-transform:uppercase}
+.title{font-size:52rpx;font-weight:600;color:#2b3a2e;margin-top:12rpx}
+.subtitle{font-size:26rpx;color:#6f7a6c;margin-top:12rpx}
+.notice{margin-top:24rpx;padding:18rpx 24rpx;background:#eef3eb;border-radius:16rpx;font-size:24rpx;color:#2b624c;line-height:1.6}
+.panel{background:#fcfcf7;border:1rpx solid #e6e9df;border-radius:24rpx;padding:28rpx;margin-bottom:24rpx}
+.section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:20rpx}
+.heading{font-size:32rpx;font-weight:600;color:#2b3a2e}
+.meta{font-size:22rpx;color:#8b967e}
+.participants{display:flex;flex-wrap:wrap;gap:24rpx}
+.participant{width:calc(33.33% - 16rpx);display:flex;flex-direction:column;align-items:center;padding:20rpx 8rpx;background:#f6f7f1;border-radius:18rpx}
+.participant-avatar{width:88rpx;height:88rpx;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:36rpx;background:#2b624c}
+.participant-avatar.amber{background:#c98b32}.participant-avatar.blue{background:#4a7ca8}.participant-avatar.rose{background:#b4646b}
+.participant-name{margin-top:12rpx;font-size:26rpx;color:#2b3a2e;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.participant-score{margin-top:6rpx;font-size:30rpx;font-weight:600}
+.participant-score.positive{color:#c0392b}.participant-score.negative{color:#2b8a5b}.participant-score.muted{color:#8b967e}
+.participant-fee{font-size:20rpx;color:#8b967e;margin-top:4rpx}
+.score-table-scroll{width:100%}
+.score-table{display:flex;flex-direction:column;min-width:100%}
+.table-row{display:flex;border-bottom:1rpx solid #ecefe6}
+.table-head{font-weight:600;background:#f6f7f1}
+.round-cell{width:140rpx;flex:none;padding:16rpx 8rpx;font-size:22rpx;color:#6f7a6c}
+.score-cell{flex:1;min-width:110rpx;text-align:center;padding:16rpx 4rpx;font-size:26rpx;color:#2b3a2e}
+.score-cell.positive{color:#c0392b}.score-cell.negative{color:#2b8a5b}.score-cell.muted{color:#a6aea0}
+.table-note{font-size:20rpx;color:#8b967e;padding:10rpx 8rpx}
+.board-dock{position:fixed;left:0;right:0;bottom:0;display:flex;gap:20rpx;padding:24rpx 28rpx;background:#fcfcf7;border-top:1rpx solid #e6e9df}
+.board-dock button{flex:1}
+.primary{background:#2b624c;color:#fff;border-radius:44rpx;font-size:30rpx}
+.secondary{background:#f0f3ec;color:#2b624c;border-radius:44rpx;font-size:30rpx}
+.form-submit{margin-top:24rpx}

@@ -13,6 +13,6 @@
     <view class="score-hint">{{hint}}</view>
     <view class="note-field"><text>备注 · 选填</text><input class="input" value="{{note}}" bindinput="input" disabled="{{busy}}" maxlength="40" placeholder="记下本局的小插曲"/></view>
     <view wx:if="{{error}}" class="error" role="alert">{{error}}</view>
-    <view class="score-actions"><button class="primary" bindtap="saveRound" loading="{{busy}}" disabled="{{busy}}">确定</button><button class="cancel-button" bindtap="cancel" disabled="{{busy}}">取消</button></view>
+    <view class="score-actions"><button class="cancel-button" bindtap="cancel" disabled="{{busy}}">取消</button><button class="primary" bindtap="saveRound" loading="{{busy}}" disabled="{{busy}}">确定</button></view>
   </block>
 </view>

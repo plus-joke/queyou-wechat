@@ -4,7 +4,6 @@
     "pages/history/history",
     "pages/analysis/analysis",
     "pages/me/me",
-    "pages/new/new",
     "pages/join/join",
     "pages/detail/detail",
     "pages/score/score",
@@ -12,7 +11,8 @@
     "pages/companion/companion",
     "pages/games/games",
     "pages/friends/friends",
-    "pages/players/players"
+    "pages/players/players",
+    "pages/share/share"
   ],
   "window": {
     "navigationBarTitleText": "雀友记",

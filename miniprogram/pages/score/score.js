@@ -1,6 +1,7 @@
+const share=require('../../utils/share');
 const core=require('../../core/ledger');
 const ledger=require('../../services/ledger');
-Page({
+Page({onShareAppMessage(){return share.pageShare('score');},
  data:{room:null,rosterCount:0,needsLineup:false,entries:[],roundNumber:1,balance:'—',balanced:false,ready:false,completed:false,hint:'填写胜负分，唯一空缺的玩家会自动补齐',note:'',error:'',busy:false},
  async onLoad(options={}){this.id=options.id;await this.refresh();},
  onShow(){if(this.manageRequested){this.manageRequested=false;return this.refresh();}},

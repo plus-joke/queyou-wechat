@@ -1,7 +1,8 @@
+const share=require('../../utils/share');
 const ledger=require('../../services/ledger');
 const view=require('../../utils/ledger-view');
 const lists=require('../../utils/list-filter');
-Page({
+Page({onShareAppMessage(){return share.pageShare('analysis');},onShareTimeline(){return share.pageTimeline('analysis');},
  data:{range:'all',year:'',month:'',years:[],yearIndex:0,stats:{},friends:[],friendCount:0,hasMoreFriends:false,bars:[],luck:{good:[],bad:[]},error:''},
  onShow(){this.refresh();},
  async refresh(){try{this.state=await ledger.load();const now=new Date(),years=[...new Set([String(now.getFullYear()),...this.state.history.map(r=>String(new Date(r.endedAt).getFullYear()))])].sort().reverse(),year=this.data.year||String(now.getFullYear());this.setData({years,year,yearIndex:Math.max(0,years.indexOf(year)),month:this.data.month||view.dateKey(now).slice(0,7),demo:!!this.state.demo,error:''});this.compute();}catch(e){this.setData({error:e.message});}},

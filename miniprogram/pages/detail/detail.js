@@ -1,17 +1,22 @@
 const core = require("../../core/ledger");
 const ledger = require("../../services/ledger");
+const cloudShare = require("../../services/cloud-share");
+const share = require("../../utils/share");
 const view = require("../../utils/ledger-view");
 const { drawTrend } = require("../../utils/chart");
 Page({
  ...require('../../utils/code-preview'),
-  data: { codeExpanded:false,room:null, host:true, error:'', busy:false, invite:false, closing:false, multiplier:'1',feeMode:'none',feeTotal:'', settlement:[],settlementError:'', legend:[], showTrend:false,trendError:'',trendLoading:false, adding:false, seats:[], seatIndex:0, friendName:'' },
-  onLoad(options) {
+  data: { codeExpanded:false,room:null, host:true, error:'', busy:false, invite:false, closing:false, multiplier:'1',feeMode:'none',feeTotal:'', settlement:[],settlementError:'', legend:[], showTrend:false,trendError:'',trendLoading:false, shareGame:false, shareId:'', shareTitle:'', shareBusy:false },
+  onLoad(options = {}) {
     this.id = options.id;
+    // 朋友圈 / 转发落地到本页却没有牌桌 id 时，带回首页（带房间号则自动查桌入座），避免死路。
+    if (!this.id) wx.reLaunch({ url: '/pages/index/index' + (options.room ? '?room=' + encodeURIComponent(options.room) : '') });
   },
   onShow() {
     return this.refresh();
   },
   async refresh(silent) {
+    if (!this.id) return;
     silent = silent === true;
     try {
       const s = await ledger.load(), r = await ledger.get(this.id);
@@ -20,6 +25,8 @@ Page({
       const room=view.room(r,s.profile);
       this.setData({room, canScore:room.status==='active'&&core.currentPlayers(r).filter(p=>p.name).length===4, canUndo:r.records.length>0,canAdd:core.currentPlayers(r).some(p=>!p.name),participants:room.players.filter(p=>p.name),tableWidth:room.players.filter(p=>p.name).length>4?(110+room.players.filter(p=>p.name).length*150)+'rpx':'100%',error:silent?this.data.error:''},()=>{if(this.data.showTrend)this.draw();});
       this.invitation = r.status === "active" ? await ledger.invite(this.id) : null;
+      // 牌桌进行中就把邀请快照按房间号写进公共集合，这样牌友只报房间号也能查到。
+      if (this.invitation) cloudShare.publishInvite(this.invitation, this.profile).catch(() => {});
     } catch (e) {
       if (!silent) this.setData({ error: e.message });
     }
@@ -41,7 +48,7 @@ Page({
       }
     } });
   },
-  finish(){if(this.raw.status!=='active')return;this.closeInvite();this.setData({closing:true,invite:false,adding:false,multiplier:'1',feeMode:this.raw.tableFee?this.raw.tableFee.mode:'none',feeTotal:this.raw.tableFee&&this.raw.tableFee.mode==='aa'?String(this.raw.tableFee.total):'',settlementError:'',error:''});this.previewSettlement();},
+  finish(){if(this.raw.status!=='active')return;this.closeInvite();cloudShare.retireInvite(this.raw.code);this.setData({closing:true,invite:false,multiplier:'1',feeMode:this.raw.tableFee?this.raw.tableFee.mode:'none',feeTotal:this.raw.tableFee&&this.raw.tableFee.mode==='aa'?String(this.raw.tableFee.total):'',settlementError:'',error:''});this.previewSettlement();},
   multiplierInput(e){this.setData({multiplier:e.detail.value});this.previewSettlement();},
   multiplierPick(e){this.setData({multiplier:String(e.currentTarget.dataset.value)});this.previewSettlement();},
   feeMode(e){this.setData({feeMode:e.currentTarget.dataset.value});this.previewSettlement();},
@@ -49,49 +56,24 @@ Page({
   previewSettlement(){try{const multiplier=core.multiplier(this.data.multiplier),fee=core.splitFee(this.raw.players,{mode:this.data.feeMode,total:this.data.feeTotal});const settlement=this.raw.players.filter(p=>p.name).map(p=>({id:p.id,name:p.name,raw:view.signed(view.rawScore(this.raw,p.id)),gross:view.signed(view.rawScore(this.raw,p.id)*multiplier),fee:fee.shares[p.id],final:view.signed(view.rawScore(this.raw,p.id)*multiplier-fee.shares[p.id])}));this.setData({settlement,settlementError:''});}catch(e){this.setData({settlement:[],settlementError:e.message});}},
   closeSettlement(){if(!this.data.busy)this.setData({closing:false,settlementError:''});},
   async confirmSettlement(){if(this.data.busy)return;try{const multiplier=core.multiplier(this.data.multiplier);this.setData({busy:true,settlementError:''});await ledger.mutate(this.id,'finish',{version:this.raw.version,multiplier,tableFee:{mode:this.data.feeMode,total:this.data.feeTotal}});this.setData({closing:false});await this.refresh();wx.showToast({title:'本场已收盘',icon:'success'});}catch(e){this.setData({settlementError:e.message});}finally{this.setData({busy:false});}},
-  async invite(){const token=this.inviteToken=(this.inviteToken||0)+1;try{const snapshot=await ledger.invite(this.id);if(token!==this.inviteToken)return;this.invitation=snapshot;this.setData({invite:true,adding:false,closing:false});}catch(e){if(token===this.inviteToken)this.setData({error:e.message});}},
+  async invite(){const token=this.inviteToken=(this.inviteToken||0)+1;try{const snapshot=await ledger.invite(this.id);if(token!==this.inviteToken)return;this.invitation=snapshot;this.setData({invite:true,closing:false});cloudShare.publishInvite(snapshot,this.profile).catch(()=>{});}catch(e){if(token===this.inviteToken)this.setData({error:e.message});}},
   closeInvite(){this.inviteToken=(this.inviteToken||0)+1;this.setData({invite:false});},
+  // 战绩分享：把牌局快照写入共享集合，链接只带 shareId，避免 URL 超长。
+  async openGameShare(){if(this.data.shareBusy)return;if(!this.raw||this.raw.status!=='finished'){wx.showToast({title:'收盘后才可分享战绩',icon:'none'});return;}this.setData({shareBusy:true,error:''});try{const id=await cloudShare.createGame(this.raw,this.profile);this.shareId=id;this.setData({shareGame:true,shareId:id,shareTitle:share.gameTitle(this.raw,this.profile),shareBusy:false});}catch(e){this.setData({shareBusy:false,error:e.message});}},
+  closeGameShare(){this.setData({shareGame:false});},
+  async copyGameToken(){if(!this.shareId)return;try{await new Promise((resolve,reject)=>wx.setClipboardData({data:share.gameToken(this.shareId),success:resolve,fail:reject}));wx.showToast({title:'口令已复制',icon:'success'});}catch(e){wx.showToast({title:'复制失败，请重试',icon:'none'});}},
   stopEvent(){},
-  onHide(){this.closeCode();this.trendToken=(this.trendToken||0)+1;this.closeInvite();this.setData({adding:false,closing:false});},
+  onHide(){this.closeCode();this.trendToken=(this.trendToken||0)+1;this.closeInvite();this.setData({closing:false});},
   onUnload(){this.inviteToken=(this.inviteToken||0)+1;this.trendToken=(this.trendToken||0)+1;},
   copy() {
-    wx.setClipboardData({ fail: () => wx.showToast({ title: "\u590D\u5236\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5", icon: "none" }), data: "\u96C0\u53CB\u8BB0 \xB7 " + this.raw.name + "\uFF0C\u672C\u5730\u623F\u95F4\u53F7\uFF1A" + this.raw.code + "\u3002\u672C\u5730\u4F53\u9A8C\uFF0C\u5404\u8BBE\u5907\u72EC\u7ACB\u4FDD\u5B58\u3002" });
-  },
-  addFriend() {
-    const seats = core.currentPlayers(this.raw).filter((p) => !p.name);
-    if (!seats.length) {
-      wx.showToast({ title: "\u56DB\u4F4D\u724C\u53CB\u5DF2\u5230\u9F50", icon: "none" });
-      return;
-    }
-    this.closeInvite();
-    this.setData({ adding:true,closing:false,seats,seatIndex:0,friendName:"",error:"" });
-  },
-  friendInput(e) {
-    this.setData({ friendName: e.detail.value });
-  },
-  closeFriend() {
-    this.setData({ adding: false });
-  },
-  async confirmFriend() {
-    if (this.data.busy) return;
-    this.setData({ busy: true, error: "" });
-    try {
-      const p = this.data.seats[this.data.seatIndex];
-      await ledger.mutate(this.id, "player", { seatId: p.id, name: this.data.friendName });
-      this.setData({ adding: false });
-      await this.refresh();
-      wx.showToast({ title: "\u724C\u53CB\u5DF2\u5165\u5EA7", icon: "success" });
-    } catch (e) {
-      this.setData({ error: e.message });
-    } finally {
-      this.setData({ busy: false });
-    }
+    const text = (this.invitation ? share.inviteToken(this.invitation) : this.raw.code);
+    wx.setClipboardData({ data: text, fail: () => wx.showToast({ title: "复制失败，请重试", icon: "none" }), success: () => wx.showToast({ title: this.invitation ? '邀请口令已复制，发给牌友粘贴即可' : '房间号已复制', icon: 'none' }) });
   },
   home() {
     wx.switchTab({ url: "/pages/index/index" });
   },
   newRoom() {
-    wx.navigateTo({ url: "/pages/new/new" });
+    wx.navigateTo({ url: "/pages/create/create" });
   },
   draw(){
     if(!this.raw||!this.data.showTrend)return;
@@ -104,6 +86,14 @@ Page({
   onReady(){if(this.data.showTrend)this.draw();},
   onResize(){if(this.data.showTrend)this.setData({},()=>this.draw());},
   onShareAppMessage() {
-    return { title: (this.raw ? this.raw.name : "\u96C0\u53CB\u8BB0") + " \xB7 \u724C\u53CB\u558A\u4F60\u5165\u5EA7\u5566", path: "/pages/index/index?room=" + (this.raw ? this.raw.code : "") + (this.invitation ? "&invite=" + encodeURIComponent(JSON.stringify(this.invitation)) : "") };
+    if (this.shareId && this.data.shareGame) return { title: this.data.shareTitle, path: share.gamePath(this.shareId) };
+    // 只有进行中的牌桌才发邀请；已收盘的牌桌好友打不开，别把对方带到死路。
+    if (this.raw && this.raw.status === 'active') return { title: share.inviteTitle(this.raw), path: share.invitePath(this.raw, this.invitation) };
+    return share.pageShare('detail');
+  },
+  onShareTimeline() {
+    if (this.shareId && this.data.shareGame) return { title: this.data.shareTitle, query: 'share=' + encodeURIComponent(this.shareId) };
+    if (!this.raw || this.raw.status !== 'active') return share.pageTimeline('detail');
+    return { title: share.inviteTitle(this.raw), query: 'room=' + encodeURIComponent(this.raw.code) };
   }
 });

@@ -1,29 +1,89 @@
-const core=require('../core/ledger');
-let seed;
-function loadSeed(){
- if(seed)return seed;
- try{const json=wx.getFileSystemManager().readFileSync('mock/ledger.json','utf8');seed=core.validate(JSON.parse(json));return seed;}
- catch(e){throw new Error('读取示例 JSON 失败，请重新编译或重试');}
+// 数据访问层：页面只依赖这里的 API，底层由云端文档承载。
+// core/ledger.js 保持纯函数，业务规则（计分、换人、收盘、邀请、校验）不变。
+const core = require('../core/ledger');
+const cloudStore = require('./cloud-store');
+const cloudShare = require('./cloud-share');
+
+let queue = Promise.resolve();
+
+// 串行执行写操作，避免多个页面同时 onShow 时读-改-写互相覆盖。
+function serialize(task) {
+  const next = queue.then(task, task);
+  queue = next.catch(() => {});
+  return next;
 }
-const KEY='queyou-native-local-v3';
-function read(){
- let saved;try{saved=wx.getStorageSync(KEY);}catch(e){throw new Error('读取本地记录失败，请检查微信存储设置');}
- if(saved){let current;try{current=core.normalize(core.validate(saved));}catch(e){throw new Error('本地记录格式异常，原数据已保留，请检查备份');}
-  const next=core.mergeDemoHistory(current,loadSeed());if(next!==current)write(next);return next;
- }
- const first=core.hydrate(loadSeed());write(first);return first;
+
+async function read() {
+  const state = await cloudStore.readState();
+  try {
+    return core.validate(core.normalize(state));
+  } catch (e) {
+    throw new Error('云端记录格式异常，请检查备份数据后重试');
+  }
 }
-function write(next){try{wx.setStorageSync(KEY,core.clone(next));}catch(e){throw new Error('保存失败，请检查微信存储空间；本次修改未写入');}}
-function commit(action,input){const changed=core.change(read(),action,input);write(changed.state);return changed.result;}
-async function load(){return core.read(read());}
-async function profile(input){commit('profile',typeof input==='string'?{name:input}:input);return load();}
-async function create(input){return commit('create',input);}
-async function get(id){return core.get(read(),id);}
-async function mutate(id,action,data){return commit(action,{...data,id});}
-async function lookup(code){return core.lookup(read(),code);}
-async function join(code,seatId,name){return commit('join',{code,seatId,name});}
-async function invite(id){return core.invite(read(),id);}
-async function receive(invite){write(core.receive(read(),invite));return invite.room.code;}
-async function exportData(){return read();}
-async function importData(input){const data=core.normalize(core.validate(core.clone(input)));write(data);return load();}
-module.exports={load,profile,create,get,mutate,lookup,join,invite,receive,exportData,importData,uid:core.uid,KEY};
+
+async function write(next) {
+  const data = core.clone(next);
+  core.validate(data);
+  await cloudStore.writeState(data);
+}
+
+function commit(action, input) {
+  return serialize(async () => {
+    const current = await read();
+    const changed = core.change(current, action, input);
+    await write(changed.state);
+    return changed.result;
+  });
+}
+
+async function load() { return core.read(await read()); }
+async function profile(input) {
+  await commit('profile', typeof input === 'string' ? { name: input } : input);
+  return load();
+}
+async function create(input) { return commit('create', input); }
+async function get(id) { return core.get(await read(), id); }
+async function mutate(id, action, data) { return commit(action, { ...data, id }); }
+// 先查自己本地；查不到时再按房间号去公共邀请快照反查，把邀请写入本地后重新查。
+// 这样好友只要知道 6 位房间号就能入座，不必先收到分享卡片或口令。
+async function lookup(code) {
+  const state = await read();
+  let found = null;
+  try {
+    found = core.lookup(state, code);
+  } catch (e) {
+    found = null;
+  }
+  if (found) return found;
+  const invitation = await cloudShare.findInvite(code);
+  if (!invitation) return core.lookup(state, code);
+  await receive(invitation);
+  return core.lookup(await read(), code);
+}
+async function join(code, seatId, name) { return commit('join', { code, seatId, name }); }
+async function invite(id) { return core.invite(await read(), id); }
+
+async function receive(invitation) {
+  return serialize(async () => {
+    const current = await read();
+    const next = core.receive(current, invitation);
+    await write(next);
+    return invitation.room.code;
+  });
+}
+
+async function exportData() { return await read(); }
+async function importData(input) {
+  return serialize(async () => {
+    const data = core.normalize(core.validate(core.clone(input)));
+    await write(data);
+    return load();
+  });
+}
+
+module.exports = {
+  load, profile, create, get, mutate, lookup, join, invite, receive, exportData, importData,
+  uid: core.uid,
+  KEY: cloudStore.DOC_ID
+};
